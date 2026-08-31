@@ -30,7 +30,7 @@ a, a:visited {
 }
 
 #disabled-link {
-  text-decoration: none; color: grey;
+  color: grey;
   pointer-events: none;
 
 }
@@ -44,6 +44,7 @@ a, a:visited {
   text-align: center;
   margin-bottom: 20px;
   font-style: italic;
+  font-size: 18px;
 }
 #authors a {
   text-decoration: none; color: black;
@@ -85,49 +86,6 @@ p code {
   display: inline;
   padding: 0;
   margin: 0;
-}
-#teasers {
-  margin: 0 auto;
-}
-#teasers td {
-  margin: 0 auto;
-  text-align: center;
-  padding: 5px;
-}
-#teasers img {
-  width: 250px;
-}
-#results img {
-  width: 133px;
-}
-#seeintodark {
-  margin: 0 auto;
-}
-#sift {
-  margin: 0 auto;
-}
-#sift img {
-  width: 250px;
-}
-.downloadpaper {
-  padding-left: 20px;
-  float: right;
-  text-align: center;
-}
-.downloadpaper a {
-  font-weight: bold;
-  text-align: center;
-}
-.teaser-img {
-  width: 80%;
-  display: block;
-  margin-left: auto;
-  margin-right: auto;
-}
-.teaser-gif {
-  display: block;
-  margin-left: auto;
-  margin-right: auto;
 }
 .summary-img {
   width: 100%;
