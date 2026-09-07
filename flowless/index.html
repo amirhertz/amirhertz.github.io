@@ -1,24 +1,122 @@
 <html>
+
 <head>
-<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<title>FlowLess</title>
-<link href="./style.css" rel="stylesheet">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <title>FlowLess</title>
+    <link href="style.css" rel="stylesheet">
 </head>
+
+
 <body>
-  <div class="content">
-    <h3 style="text-align:center;">FlowLess: Controlling Abstract Image Generation</h3>
-    <div id="authors" style="text-align:center;">Amir Hertz &nbsp; <span style="text-align: center; font-size: 16px;">and</span> &nbsp; Noah Snavely,  &nbsp; <span id="conference">Google DeepMind</span></div>
-    <img class="summary-img" src="./assets/flowless.png" style="width:80%;">
-    <p style="text-align: center; font-size: 20px;">
-       <a href="./assets/Paper.pdf">Paper</a> 
-    </p>
-    <p style="text-align: center; font-size: 20px;">
-     <a href="./assets/Supplementary_Material.pdf">Supplementary material</a> 
-    </p>
-    <p style="text-align: center; font-size: 20px; color: gray;">
-      <a id="disabled-link" href="./index.html"> Data preparation code (coming soon)</a> 
-    
-    </p>
-  </div>
+    <div class="content">
+        <h1>FlowLess: Controlling Abstract Image Generation</h1>
+        <p id="authors">
+            Amir Hertz &nbsp; <span style="font-size: 16px;">and</span> &nbsp; Noah Snavely, &nbsp;
+            <span style="font-size: 16px; font-style: italic;">Google DeepMind</span>
+        <p style="text-align: center">
+            <img class="summary-img" src="./assets/flowless.png" style="width:80%;">
+        </p>
+        <p style="text-align: center; font-size: 20px;">
+            <a href="./assets/Paper.pdf" target="_blank">Paper</a> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+            <a href="./assets/Supplementary_Material.pdf" target="_blank">Supplementary material</a>
+            &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+            <a id="disabled-link" href="./index.html">Data preparation (coming soon)</a>
+        </p>
+
+    </div>
+
+    <div class="content">
+        <h2 style="text-align:center;">Abstract</h2>
+        <p>
+            While large-scale text-to-image models excel at generating
+            high-fidelity content from semantic descriptions, users often lack precise control over the of non-semantic
+            abstract elements and the models
+            expressive freedom. Existing structural conditioning methods typically
+            impose rigid spatial layouts or global style constraints, failing to address
+            the need for fine grained creative control via mixture of visual primitives.
+            We introduce a novel self-supervised framework that enables granular
+            control over image generation through a visual abstraction set—a collection of disjoint shapes, textures and
+            composition details. By fine-tuning a
+            pre-trained flow model, we allow users to construct diverse semantic concepts from the same underlying
+            visual kit. Our method offers control over
+            the level of abstraction: by leveraging a training strategy based on varying geometric augmentations and
+            per-part modulation, users can dictate
+            whether the model should preserve input shapes or interpret them loosely
+            to fit the narrative. Furthermore, we enable control over the generation’s
+            expressiveness, allowing for the creation of minimal compositions. We
+            demonstrate that our method provides a richer, more flexible paradigm
+            for creative design compared to state-of-the-art baselines across diverse
+            styles and compositions.
+        </p>
+    </div>
+    <div class="content">
+        <h2>Method Overview</h2>
+
+        <!-- Method Overview Interactive Carousel -->
+        <div class="method-carousel-container" id="methodOverviewCarousel" style="width:100%;">
+            <!-- Middle Stage for Layered Images -->
+            <div class="carousel-middle-stage" id="carouselStage"></div>
+            <div class="carousel-header">
+                <h3 class="carousel-title" id="carouselTitle">Method Step</h3>
+                <!-- <div class="carousel-steps-indicator" id="carouselIndicator">1 / 3</div> -->
+                <div class="carousel-nav">
+                    <button class="carousel-arrow-btn highlight" id="carouselNextBtn" aria-label="Next slide"
+                        title="Next">
+                        <svg viewBox="0 0 24 24">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="carousel-footer">
+                <p class="carousel-caption" id="carouselCaption"></p>
+            </div>
+        </div>
+
+        <script src="carousel.js"></script>
+    </div>
+    <div class="content">
+        <h2>Per part control</h2>
+        <img class="summary-img" src="./assets/per_part.png" style="width:100%;">
+        <p>
+            Our method enables per part abstraction control. On top, we specify the preservation of a single shape
+            (yellow
+            outline) while other elements (green outline) are combined freely into the generated image. On bottom we set
+            high
+            fidelity with respect to all four elements.
+        </p>
+
+    </div>
+
+    <div class="content">
+        <h2> Image completion</h2>
+        <img class="summary-img" src="./assets/fixed.png" style="width:100%;">
+        <p>
+            Our method can complete input drawings (red boxes) to
+            generate different concepts using additional (optional) abstract elements.
+        </p>
+    </div>
+
+    <div class="content">
+        <h2>Control by details</h2>
+        <div class="method-carousel-container" id="detailsCarouselContainer" style="width:100%; border: none;">
+            <div class="carousel-middle-stage" id="carouselDetailsStage" style="border: none;"></div>
+        </div>
+        <script src="carousel_details.js"></script>
+    </div>
+    <div class="content" style="border-bottom: none">
+        <h4>BibTex</h4>
+        <div class="bibtexsection">
+            @inproceedings{hertz2026flowless, <br>
+            &nbsp;&nbsp;title={FlowLess: Controlling Abstract Image Generation}, <br>
+            &nbsp;&nbsp;author={Hertz, Amir and Snavely, Noah}, <br>
+            &nbsp;&nbsp;booktitle = {European Conference on Computer Vision (ECCV)}, <br>
+            &nbsp;&nbsp;year={2026} <br>
+            }
+        </div>
+    </div>
 </body>
+
 </html>
