@@ -219,7 +219,7 @@ function initMethodCarousel() {
     stage.style.aspectRatio = `${CANVAS_WIDTH} / ${CANVAS_HEIGHT}`;
 
     let currentIndex = 0;
-    // Track active image DOM elements by ID: Map<id, { element, removeTimeout }>
+    // Track active image DOM elements by ID: Map<id, { element, removeTimeout, fadeInTimeout, isLoaded, readyToFade }>
     const activeImages = new Map();
 
     // 3. Recalculate normalized x and y relative to canvas dimensions (as percentage 0-100%)
@@ -235,40 +235,82 @@ function initMethodCarousel() {
     function applyImageWidth(el, imgConfig) {
         if (imgConfig.width !== undefined && imgConfig.width !== 'auto') {
             console.error('Image width is defined');
-
-            // if (typeof imgConfig.width === 'number') {
-            //     el.style.width = (imgConfig.width / CANVAS_WIDTH * 100) + '%';
-            // } else {
-            //     el.style.width = imgConfig.width;
-            // }
             return;
         }
         let targetX = formatX(imgConfig.x !== undefined ? imgConfig.x : 0);
         let targetY = formatY(imgConfig.y !== undefined ? imgConfig.y : 0);
-        let adddedScale = imgConfig.wScale !== undefined ? imgConfig.wScale : 1.
+        let addedScale = imgConfig.wScale !== undefined ? imgConfig.wScale : 1.0;
         // Auto define width (%) as (source_image_width / CANVAS_WIDTH) * 100
         if (el.naturalWidth > 0) {
-            let targetWidth = adddedScale * el.naturalWidth / CANVAS_WIDTH * 100;
-            let targetHeight = adddedScale * el.naturalHeight / CANVAS_HEIGHT * 100;
+            let targetWidth = addedScale * el.naturalWidth / CANVAS_WIDTH * 100;
+            let targetHeight = addedScale * el.naturalHeight / CANVAS_HEIGHT * 100;
             el.style.width = targetWidth + '%';
-            el.style.left = targetX - targetWidth / 2 + '%';
-            el.style.top = targetY - targetHeight / 2 + '%';
-            console.log('left: ' + el.style.left)
-            console.log('top: ' + el.style.top)
-        } else {
-            el.addEventListener('load', function onImgLoad() {
-                let targetWidth = adddedScale * el.naturalWidth / CANVAS_WIDTH * 100;
-                let targetHeight = adddedScale * el.naturalHeight / CANVAS_HEIGHT * 100;
-                const prevTransition = el.style.transition;
-                el.style.transition = 'none';
-                el.style.width = targetWidth + '%';
-                el.style.left = targetX - targetWidth / 2 + '%';
-                el.style.top = targetY - targetHeight / 2 + '%';
-                void el.offsetWidth;
-                el.style.transition = prevTransition;
-            }, { once: true });
+            el.style.left = (targetX - targetWidth / 2) + '%';
+            el.style.top = (targetY - targetHeight / 2) + '%';
         }
+    }
 
+    // Image preloading cache and background loading queue
+    const preloadedUrls = new Set();
+    let currentRenderToken = 0;
+    let isCurrentSlideLoading = false;
+    let isBgLoading = false;
+    let bgQueue = [];
+
+    function preloadSingleImage(src) {
+        if (!src) return Promise.resolve();
+        if (preloadedUrls.has(src)) return Promise.resolve();
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.src = src;
+            if (img.decode) {
+                img.decode().then(() => {
+                    preloadedUrls.add(src);
+                    resolve();
+                }).catch(() => {
+                    preloadedUrls.add(src);
+                    resolve();
+                });
+            } else {
+                img.onload = img.onerror = () => {
+                    preloadedUrls.add(src);
+                    resolve();
+                };
+            }
+        });
+    }
+
+    function runBgQueue(token) {
+        if (isBgLoading || isCurrentSlideLoading || bgQueue.length === 0 || token !== currentRenderToken) return;
+        isBgLoading = true;
+        const nextSrc = bgQueue.shift();
+        preloadSingleImage(nextSrc).then(() => {
+            isBgLoading = false;
+            if (token === currentRenderToken) {
+                if (window.requestIdleCallback) {
+                    window.requestIdleCallback(() => runBgQueue(token), { timeout: 200 });
+                } else {
+                    setTimeout(() => runBgQueue(token), 30);
+                }
+            }
+        });
+    }
+
+    function scheduleBackgroundPreload(fromIndex, token) {
+        const orderedUrls = [];
+        for (let offset = 1; offset < carouselSections.length; offset++) {
+            const secIdx = (fromIndex + offset) % carouselSections.length;
+            const sec = carouselSections[secIdx];
+            if (sec && sec.images) {
+                sec.images.forEach((img) => {
+                    if (img.src && !preloadedUrls.has(img.src) && !orderedUrls.includes(img.src)) {
+                        orderedUrls.push(img.src);
+                    }
+                });
+            }
+        }
+        bgQueue = orderedUrls;
+        runBgQueue(token);
     }
 
     const TRANSLATION_DURATION = 1000; // Duration (ms) for translation and fade-out
@@ -318,6 +360,9 @@ function initMethodCarousel() {
         const section = carouselSections[index];
         if (!section) return;
 
+        const renderToken = ++currentRenderToken;
+        isCurrentSlideLoading = true;
+
         const isRestart = (previousIndex === carouselSections.length - 1 && index === 0);
         const prevSection = (previousIndex !== null) ? carouselSections[previousIndex] : null;
         const hasTranslation = (!isRestart && prevSection) ? checkHasTranslation(prevSection.images, section.images) : false;
@@ -347,6 +392,15 @@ function initMethodCarousel() {
 
         const nextImageConfigs = section.images || [];
         const nextIds = new Set(nextImageConfigs.map((img, i) => img.id || (img.src + '_' + i)));
+
+        // Prioritize loading current slide images
+        const currentSlidePromises = nextImageConfigs.map(img => preloadSingleImage(img.src));
+        Promise.all(currentSlidePromises).then(() => {
+            if (renderToken === currentRenderToken) {
+                isCurrentSlideLoading = false;
+                scheduleBackgroundPreload(index, renderToken);
+            }
+        });
 
         if (isRestart) {
             // When restarting: fade out all images from the last slide and clear active set
@@ -399,7 +453,7 @@ function initMethodCarousel() {
             const id = imgConfig.id || (imgConfig.src + '_' + i);
             const targetHeight = imgConfig.height !== undefined ? (typeof imgConfig.height === 'number' ? (imgConfig.height / CANVAS_HEIGHT * 100) + '%' : imgConfig.height) : 'auto';
             const targetZIndex = imgConfig.zIndex !== undefined ? imgConfig.zIndex : 1;
-            const targetOpacity = imgConfig.opacity !== undefined ? imgConfig.opacity : '1';
+            const targetOpacity = imgConfig.opacity !== undefined ? String(imgConfig.opacity) : '1';
             const targetTransform = imgConfig.transform || 'none';
 
             if (activeImages.has(id)) {
@@ -426,50 +480,66 @@ function initMethodCarousel() {
                     oldEl.parentNode.removeChild(oldEl);
                 }
 
-                // New image: create element
+                // New image: create element hidden to avoid unscaled flash
                 const el = document.createElement('img');
                 el.className = 'carousel-layer-img';
                 el.setAttribute('data-carousel-id', id);
                 el.src = imgConfig.src;
                 el.alt = imgConfig.alt || '';
                 el.style.transition = 'none'; // Ensure no transition during initial placement
-                applyImageWidth(el, imgConfig);
+                el.style.opacity = '0'; // Keep hidden until loaded and positioned
                 el.style.height = targetHeight;
                 el.style.zIndex = targetZIndex;
                 el.style.transform = targetTransform;
-
-                if (wasInitialRender) {
-                    // Initial page load: display immediately with no transition or fade-in effect
-                    el.style.opacity = targetOpacity;
-                    stage.appendChild(el);
-                    requestAnimationFrame(() => {
-                        el.style.transition = '';
-                    });
-                } else {
-                    // Subsequent / restart renders: start hidden and fade in
-                    el.style.opacity = '0';
-                    stage.appendChild(el);
-
-                    // Force browser reflow so initial state is applied
-                    void el.offsetWidth;
-                    el.style.transition = ''; // Restore CSS transitions
-                }
+                stage.appendChild(el);
 
                 const itemData = {
                     element: el,
                     removeTimeout: null,
-                    fadeInTimeout: null
+                    fadeInTimeout: null,
+                    isLoaded: false,
+                    readyToFade: wasInitialRender || fadeInDelay === 0
                 };
 
-                if (!wasInitialRender) {
-                    if (fadeInDelay > 0) {
-                        itemData.fadeInTimeout = setTimeout(() => {
-                            el.style.opacity = targetOpacity; // fade in after translation finishes
-                            itemData.fadeInTimeout = null;
-                        }, fadeInDelay);
-                    } else {
+                function showImageIfReady() {
+                    if (!itemData.isLoaded) return;
+                    const prevTransition = el.style.transition;
+                    el.style.transition = 'none';
+                    applyImageWidth(el, imgConfig);
+                    void el.offsetWidth; // Force layout to apply dimensions before becoming visible
+
+                    if (wasInitialRender) {
+                        el.style.opacity = targetOpacity;
+                        requestAnimationFrame(() => {
+                            el.style.transition = '';
+                        });
+                    } else if (itemData.readyToFade) {
+                        el.style.transition = ''; // Restore CSS transitions
                         el.style.opacity = targetOpacity;
                     }
+                }
+
+                function onImgLoad() {
+                    itemData.isLoaded = true;
+                    showImageIfReady();
+                }
+
+                if (el.complete && el.naturalWidth > 0) {
+                    onImgLoad();
+                } else {
+                    el.addEventListener('load', onImgLoad, { once: true });
+                    el.addEventListener('error', () => {
+                        itemData.isLoaded = true;
+                        console.warn('Failed to load image:', imgConfig.src);
+                    }, { once: true });
+                }
+
+                if (!wasInitialRender && fadeInDelay > 0) {
+                    itemData.fadeInTimeout = setTimeout(() => {
+                        itemData.readyToFade = true;
+                        itemData.fadeInTimeout = null;
+                        showImageIfReady();
+                    }, fadeInDelay);
                 }
 
                 activeImages.set(id, itemData);

@@ -130,15 +130,101 @@ function initDetailsCarousel() {
             el.style.width = targetWidth + '%';
             el.style.left = (targetX - targetWidth / 2) + '%';
             el.style.top = (targetY - targetHeight / 2) + '%';
-        } else {
-            el.addEventListener('load', function onImgLoad() {
-                let targetWidth = addedScale * el.naturalWidth / DETAILS_CANVAS_WIDTH * 100;
-                let targetHeight = addedScale * el.naturalHeight / DETAILS_CANVAS_HEIGHT * 100;
-                el.style.width = targetWidth + '%';
-                el.style.left = (targetX - targetWidth / 2) + '%';
-                el.style.top = (targetY - targetHeight / 2) + '%';
-            }, { once: true });
         }
+    }
+
+    // Image preloading cache and background loading queue
+    const preloadedUrls = new Set();
+    let currentRenderToken = 0;
+    let isCurrentViewLoading = false;
+    let isBgLoading = false;
+    let bgQueue = [];
+
+    function preloadSingleImage(src) {
+        if (!src) return Promise.resolve();
+        if (preloadedUrls.has(src)) return Promise.resolve();
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.src = src;
+            if (img.decode) {
+                img.decode().then(() => {
+                    preloadedUrls.add(src);
+                    resolve();
+                }).catch(() => {
+                    preloadedUrls.add(src);
+                    resolve();
+                });
+            } else {
+                img.onload = img.onerror = () => {
+                    preloadedUrls.add(src);
+                    resolve();
+                };
+            }
+        });
+    }
+
+    function runBgQueue(token) {
+        if (isBgLoading || isCurrentViewLoading || bgQueue.length === 0 || token !== currentRenderToken) return;
+        isBgLoading = true;
+        const nextSrc = bgQueue.shift();
+        preloadSingleImage(nextSrc).then(() => {
+            isBgLoading = false;
+            if (token === currentRenderToken) {
+                if (window.requestIdleCallback) {
+                    window.requestIdleCallback(() => runBgQueue(token), { timeout: 200 });
+                } else {
+                    setTimeout(() => runBgQueue(token), 30);
+                }
+            }
+        });
+    }
+
+    function scheduleBackgroundPreload(curViewIdx, curSecIdx, token) {
+        const orderedUrls = [];
+
+        function addSrc(src) {
+            if (src && !preloadedUrls.has(src) && !orderedUrls.includes(src)) {
+                orderedUrls.push(src);
+            }
+        }
+
+        // 1. Preload constant layout images
+        if (Array.isArray(constantImages)) {
+            constantImages.forEach(img => addSrc(img.src));
+        }
+
+        // 2. Preload remaining subsets of current view (highest probability of next click)
+        const currentView = detailsCarouselViews[curViewIdx];
+        if (currentView && currentView.sec_images) {
+            const secLen = currentView.sec_images.length;
+            for (let offset = 1; offset < secLen; offset++) {
+                const sIdx = (curSecIdx + offset) % secLen;
+                const subImgs = currentView.sec_images[sIdx] || [];
+                subImgs.forEach(img => addSrc(img.src));
+            }
+        }
+
+        // 3. Preload other views in cyclic order (next view first)
+        const totalViews = detailsCarouselViews.length;
+        for (let viewOffset = 1; viewOffset < totalViews; viewOffset++) {
+            const vIdx = (curViewIdx + viewOffset) % totalViews;
+            const view = detailsCarouselViews[vIdx];
+            if (view) {
+                if (view.images) {
+                    view.images.forEach(img => addSrc(img.src));
+                }
+                if (view.sec_images) {
+                    view.sec_images.forEach(subList => {
+                        if (Array.isArray(subList)) {
+                            subList.forEach(img => addSrc(img.src));
+                        }
+                    });
+                }
+            }
+        }
+
+        bgQueue = orderedUrls;
+        runBgQueue(token);
     }
 
     // SVG for Right Arrow
@@ -200,6 +286,9 @@ function initDetailsCarousel() {
         const viewConfig = detailsCarouselViews[currentViewIndex];
         if (!viewConfig) return;
 
+        const renderToken = ++currentRenderToken;
+        isCurrentViewLoading = true;
+
         updateArrowPositions(viewConfig);
 
         // Gather all target image configs for current state
@@ -228,6 +317,15 @@ function initDetailsCarousel() {
         const targetIds = new Set(targetConfigs.map((img, i) => img.id || (img.src + '_' + i)));
         const wasInitial = isInitialRender;
         isInitialRender = false;
+
+        // Prioritize loading current view images
+        const activeLoadPromises = targetConfigs.map(img => preloadSingleImage(img.src));
+        Promise.all(activeLoadPromises).then(() => {
+            if (renderToken === currentRenderToken) {
+                isCurrentViewLoading = false;
+                scheduleBackgroundPreload(currentViewIndex, currentSecIndex, renderToken);
+            }
+        });
 
         // Fade out & remove images not in the target set
         activeImages.forEach((item, id) => {
@@ -270,11 +368,12 @@ function initDetailsCarousel() {
                     item.removeTimeout = null;
                 }
                 const el = item.element;
+                applyImagePositionAndSize(el, imgConfig);
                 el.style.zIndex = targetZIndex;
                 el.style.transform = targetTransform;
                 el.style.opacity = targetOpacity;
             } else {
-                // New image: create and fade in
+                // Remove any lingering element with the exact data-carousel-id
                 const oldEl = stage.querySelector(`[data-carousel-id="${id}"]`);
                 if (oldEl && oldEl.parentNode) {
                     oldEl.parentNode.removeChild(oldEl);
@@ -286,30 +385,53 @@ function initDetailsCarousel() {
                 el.src = imgConfig.src;
                 el.alt = imgConfig.alt || '';
                 el.style.transition = 'none';
-                applyImagePositionAndSize(el, imgConfig);
+                el.style.opacity = '0'; // Keep hidden until loaded and positioned to avoid raw-size artifacts
                 el.style.height = targetHeight;
                 el.style.zIndex = targetZIndex;
                 el.style.transform = targetTransform;
+                stage.appendChild(el);
 
-                if (wasInitial) {
-                    el.style.opacity = targetOpacity;
-                    stage.appendChild(el);
-                    requestAnimationFrame(() => {
-                        el.style.transition = `opacity ${FADE_DURATION}ms ease`;
-                    });
-                } else {
-                    el.style.opacity = '0';
-                    stage.appendChild(el);
-                    void el.offsetWidth; // Reflow
-                    el.style.transition = `opacity ${FADE_DURATION}ms ease`;
-                    el.style.opacity = targetOpacity;
-                }
-
-                activeImages.set(id, {
+                const itemData = {
                     element: el,
                     removeTimeout: null,
-                    fadeInTimeout: null
-                });
+                    fadeInTimeout: null,
+                    isLoaded: false
+                };
+
+                function showImageIfReady() {
+                    if (!itemData.isLoaded) return;
+                    const prevTransition = el.style.transition;
+                    el.style.transition = 'none';
+                    applyImagePositionAndSize(el, imgConfig);
+                    void el.offsetWidth; // Force layout reflow before opacity change
+
+                    if (wasInitial) {
+                        el.style.opacity = targetOpacity;
+                        requestAnimationFrame(() => {
+                            el.style.transition = `opacity ${FADE_DURATION}ms ease`;
+                        });
+                    } else {
+                        el.style.transition = `opacity ${FADE_DURATION}ms ease`;
+                        el.style.opacity = targetOpacity;
+                    }
+                }
+
+                function onImgLoad() {
+                    itemData.isLoaded = true;
+                    showImageIfReady();
+                }
+
+                if (el.complete && el.naturalWidth > 0) {
+                    onImgLoad();
+                } else {
+                    el.addEventListener('load', onImgLoad, { once: true });
+                    el.addEventListener('error', () => {
+                        itemData.isLoaded = true;
+                        console.warn('Failed to load image:', imgConfig.src);
+                    }, { once: true });
+                }
+
+                activeImages.set(id, itemData);
             }
         });
     }
