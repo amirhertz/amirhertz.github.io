@@ -16,16 +16,9 @@ const imageY = 233.2262;
 const imageOffset = 398.4555 - 197.6834;
 const imageScale = 197.6834 / 512;
 
-/**
- * Constant images shared across all views and sub-views.
- * Example:
- * const constantImages = [
- *     { id: "const-bg", src: "./assets/method/data-1.png", x: DETAILS_CANVAS_MIDDLE_W, y: DETAILS_CANVAS_MIDDLE_H, zIndex: 0 },
- * ];
- */
+
 const constantImages = [
     { id: "layout", src: "./assets/details/layout.png", x: DETAILS_CANVAS_MIDDLE_W, y: DETAILS_CANVAS_MIDDLE_H, zIndex: 200 }
-    // Add shared images here if any
 ];
 
 const num_mats = [4, 4, 4, 4];
