@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>איפה ניוקי? — עמודים חדשים</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-inner: #F6F1E6;
+      --bg-outer: #E7DEC9;
+      --paper: #FBF7EE;
+      --ink: #2E261F;
+      --muted: #6E5F50;
+      --subtle: #8A7A68;
+      --navy: #2A3B5C;
+      --navy-hover: #1F2D48;
+      --terracotta: #B84A27;
+      --pill-bg: #F2EBD9;
+      --pill-border: rgba(150, 126, 96, 0.22);
+      --divider: rgba(150, 126, 96, 0.16);
+      --stage-h: clamp(280px, 58vw, 430px);
+    }
+
+    html {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-outer);
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 16px;
+      width: 100%;
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 25%, var(--bg-inner) 0%, var(--bg-outer) 100%);
+      font-family: 'Rubik', 'Heebo', system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .book-shell {
+      width: 100%;
+      max-width: 620px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Top bar above the book card */
+    .top-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 4px;
+      font-size: 0.78rem;
+      color: var(--subtle);
+    }
+
+    .proto-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(251, 247, 238, 0.82);
+      border: 1px solid var(--pill-border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-weight: 500;
+      color: var(--muted);
+      box-shadow: 0 2px 8px rgba(62, 46, 28, 0.05);
+    }
+
+    .binding-note {
+      font-size: 0.75rem;
+      color: var(--subtle);
+    }
+
+    /* Main book page card */
+    .book-card {
+      position: relative;
+      width: 100%;
+      background: var(--paper);
+      border-radius: 22px 10px 10px 22px;
+      padding: 28px 26px 20px;
+      box-shadow:
+        0 20px 48px rgba(62, 46, 28, 0.14),
+        0 4px 14px rgba(62, 46, 28, 0.06),
+        inset -12px 0 20px rgba(138, 114, 84, 0.09),
+        inset -2px 0 0 rgba(150, 126, 96, 0.16),
+        inset 0 0 0 1px rgba(150, 126, 96, 0.2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .page-title {
+      font-family: 'Frank Ruhl Libre', Georgia, serif;
+      font-weight: 900;
+      font-size: clamp(1.45rem, 3.8vw, 1.95rem);
+      line-height: 1.25;
+      color: var(--ink);
+      margin: 0 0 14px;
+      text-align: center;
+      transition: opacity 0.25s ease;
+    }
+
+    /* Illustration stage — fixed height so the book page never resizes */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: var(--stage-h);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0 12px;
+      flex-shrink: 0;
+    }
+
+    .scene {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .scene.page-switching {
+      opacity: 0;
+      transform: translateX(-10px);
+    }
+
+    /* Container for the A-state (background + positioned cropped bouncy object) */
+    .layer-stack {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .layer-frame {
+      position: relative;
+      display: inline-block;
+      line-height: 0;
+      max-width: 100%;
+    }
+
+    .bg-img {
+      display: block;
+      max-width: 100%;
+      max-height: var(--stage-h);
+      width: auto;
+      height: auto;
+      mix-blend-mode: multiply;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    /* Cropped bouncy object positioned over layer-a in exact percentages */
+    .bouncy-btn {
+      position: absolute;
+      padding: 0;
+      margin: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      outline: none;
+      z-index: 3;
+      transform-origin: center bottom;
+      animation: gentleBounce 3.4s ease-in-out infinite;
+      transition: filter 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Generous invisible tap/click target for small objects like the hot air balloon */
+    .bouncy-btn::before {
+      content: "";
+      position: absolute;
+      inset: -14px;
+      border-radius: 50%;
+    }
+
+    .bouncy-btn img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 6px rgba(46, 38, 31, 0.16));
+      transition: transform 0.2s ease, filter 0.22s ease;
+    }
+
+    .bouncy-btn:hover,
+    .bouncy-btn:focus-visible {
+      animation-play-state: paused;
+      transform: translateY(-5px) scale(1.08);
+    }
+
+    .bouncy-btn:hover img,
+    .bouncy-btn:focus-visible img {
+      filter: drop-shadow(0 8px 16px rgba(184, 74, 39, 0.28));
+    }
+
+    .bouncy-btn:focus-visible::before {
+      outline: 2px dashed var(--navy);
+      outline-offset: 2px;
+    }
+
+    .bouncy-btn:active {
+      transform: translateY(-2px) scale(0.98);
+    }
+
+    /* Smoothly settle back to exact resting position before opening */
+    .bouncy-btn.is-settling {
+      pointer-events: none;
+      transition: transform 0.16s ease-out !important;
+    }
+
+    .bouncy-btn.is-settling img {
+      filter: drop-shadow(0 3px 6px rgba(46, 38, 31, 0.16));
+      transition: filter 0.16s ease-out;
+    }
+
+    /* Periodic gentle bounce to catch the viewer's eye */
+    @keyframes gentleBounce {
+      0%, 56%, 100% {
+        transform: translateY(0) rotate(0deg) scale(1);
+      }
+      62% {
+        transform: translateY(-9px) rotate(-2.5deg) scale(1.05);
+      }
+      68% {
+        transform: translateY(0) rotate(1.5deg) scale(0.98);
+      }
+      74% {
+        transform: translateY(-5px) rotate(-1.5deg) scale(1.03);
+      }
+      81% {
+        transform: translateY(0) rotate(0deg) scale(1);
+      }
+    }
+
+    /* Revealed B-state image */
+    .reveal-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .reveal-img {
+      display: block;
+      max-width: 100%;
+      max-height: var(--stage-h);
+      width: auto;
+      height: auto;
+      mix-blend-mode: multiply;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    /* Revealed state toggles — crisp swap with no fade in/out */
+    .scene.is-revealed .layer-stack {
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scene.is-revealed .bouncy-btn {
+      animation: none;
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scene.is-revealed .reveal-layer {
+      visibility: visible;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Caption / hint area below illustration — fixed height to prevent layout jump */
+    .caption-area {
+      height: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+
+    .hint-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .hint-pill:hover {
+      background: #EBE1CB;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(62, 46, 28, 0.08);
+    }
+
+    .reveal-caption {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      animation: fadeUp 0.35s ease both;
+    }
+
+    .reveal-heading {
+      font-family: 'Frank Ruhl Libre', Georgia, serif;
+      font-weight: 900;
+      font-size: clamp(1.12rem, 3vw, 1.42rem);
+      color: var(--terracotta);
+      margin: 0;
+      max-width: 480px;
+      line-height: 1.28;
+    }
+
+    .reset-link {
+      background: none;
+      border: none;
+      padding: 2px 6px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      color: var(--subtle);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+      transition: color 0.18s ease;
+    }
+
+    .reset-link:hover {
+      color: var(--ink);
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* Footer navigation matching eifo-nyoki */
+    .book-footer {
+      width: 100%;
+      padding-top: 14px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.18s ease, transform 0.18s ease, opacity 0.18s ease;
+    }
+
+    .nav-btn-prev {
+      background: var(--pill-bg);
+      color: var(--muted);
+      border-color: var(--pill-border);
+    }
+
+    .nav-btn-prev:hover:not(:disabled) {
+      background: #E8DEC7;
+      transform: translateY(-1px);
+    }
+
+    .nav-btn-next {
+      background: var(--navy);
+      color: var(--paper);
+      box-shadow: 0 5px 14px rgba(42, 59, 92, 0.22);
+    }
+
+    .nav-btn-next:hover:not(:disabled) {
+      background: var(--navy-hover);
+      transform: translateY(-1px);
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      border: none;
+      padding: 0;
+      background: #D8CCBA;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .dot.is-active {
+      background: var(--navy);
+      transform: scale(1.22);
+    }
+
+    @media (max-width: 520px) {
+      .book-card {
+        padding: 20px 16px 16px;
+      }
+      .top-meta {
+        font-size: 0.72rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="book-shell">
+    <div class="top-meta">
+      <span class="proto-badge" id="protoBadge">📖 עמודים חדשים (2 עמודים)</span>
+      <span class="binding-note">כריכה ימנית • דפדוף מימין לשמאל</span>
+    </div>
+
+    <article class="book-card" aria-live="polite">
+      <h1 class="page-title" id="pageTitle"></h1>
+
+      <div class="stage-wrap">
+        <div class="scene" id="scene">
+          <!-- State A: background + cropped bouncy object -->
+          <div class="layer-stack">
+            <div class="layer-frame">
+              <img class="bg-img" id="bgImg" alt="" />
+              <button class="bouncy-btn" id="bouncyBtn" type="button">
+                <img id="bouncyImg" alt="" />
+              </button>
+            </div>
+          </div>
+
+          <!-- State B: revealed illustration -->
+          <div class="reveal-layer">
+            <img class="reveal-img" id="revealImg" alt="" />
+          </div>
+        </div>
+      </div>
+
+      <div class="caption-area" id="captionArea"></div>
+
+      <nav class="book-footer" aria-label="ניווט בין עמודים">
+        <button class="nav-btn nav-btn-prev" id="prevBtn" type="button">→ הקודם</button>
+        <div class="dots" id="dots"></div>
+        <button class="nav-btn nav-btn-next" id="nextBtn" type="button">הבא ←</button>
+      </nav>
+    </article>
+  </main>
+
+  <script>
+    /**
+     * Page definitions — structured for easy merging into the main eifo-nyoki album.
+     * Each `object.box` stores the exact percentage bounding box of the cropped
+     * `layer-b` PNG inside the full `layer-a` canvas so it aligns pixel-for-pixel.
+     */
+    const PAGES = [
+      {
+        id: 'amir',
+        question: 'אולי ניוקי יצא לעשות קניות בהדסון יארדס?',
+        hint: '👆 לחצו על הכדור פורח כדי להתקרב',
+        revealText: 'לא, זה אמיר!',
+        resetText: 'חזרה להדסון יארדס',
+        bg: 'layers/amir-a-layer-a.png',
+        bgAlt: 'איור של הדסון יארדס בניו יורק',
+        object: {
+          src: 'layers/amir-a-layer-b-cropped.png',
+          alt: 'כדור פורח מוזהב',
+          ariaLabel: 'לחצו על הכדור פורח',
+          // Cropped from 4265x4267 at (1114, 2548, 208, 360)
+          box: {
+            left: '26.1196%',
+            top: '59.7141%',
+            width: '4.8769%',
+            height: '8.4368%'
+          }
+        },
+        revealImg: 'layers/amir-b.png',
+        revealAlt: 'אמיר יוצא מקניון הדסון יארדס עם שקיות של מוז׳י'
+      },
+      {
+        id: 'chibi',
+        question: 'אולי ניוקי מתחבא בדירה של אמיר?',
+        hint: '👆 לחצו על המזוודה כדי לפתוח אותה',
+        revealText: 'לא, זאת צ׳יבי!',
+        resetText: 'סגרו את המזוודה',
+        bg: 'layers/chibi-a-layer-a.png',
+        bgAlt: 'חדר עם חלון לעיר ומזוודה סגורה',
+        object: {
+          src: 'layers/chibi-a-layer-b-cropped.png',
+          alt: 'מזוודה סגורה בצבע בורדו',
+          ariaLabel: 'לחצו על המזוודה',
+          // Cropped from 2336x1752 at (101, 1068, 1004, 580)
+          box: {
+            left: '4.3236%',
+            top: '60.9589%',
+            width: '42.9795%',
+            height: '33.1050%'
+          }
+        },
+        revealImg: 'layers/chibi-b.png',
+        revealAlt: 'צ׳יבי החתולה ישנה בתוך המזוודה הפתוחה'
+      }
+    ];
+
+    let currentIndex = 0;
+    let isRevealed = false;
+    let isSettling = false;
+    let settleTimer = null;
+    let switchTimer = null;
+    let renderToken = 0;
+
+    const pageTitle = document.getElementById('pageTitle');
+    const scene = document.getElementById('scene');
+    const bgImg = document.getElementById('bgImg');
+    const bouncyBtn = document.getElementById('bouncyBtn');
+    const bouncyImg = document.getElementById('bouncyImg');
+    const revealImg = document.getElementById('revealImg');
+    const captionArea = document.getElementById('captionArea');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const dotsEl = document.getElementById('dots');
+    const protoBadge = document.getElementById('protoBadge');
+
+    // Preload all page assets for instant transitions
+    PAGES.forEach((p) => {
+      [p.bg, p.object.src, p.revealImg].forEach((src) => {
+        const img = new Image();
+        img.src = src;
+      });
+    });
+
+    function renderDots() {
+      dotsEl.innerHTML = '';
+      PAGES.forEach((p, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'dot' + (idx === currentIndex ? ' is-active' : '');
+        dot.setAttribute('aria-label', `עמוד ${idx + 1}`);
+        dot.addEventListener('click', () => goToPage(idx));
+        dotsEl.appendChild(dot);
+      });
+    }
+
+    function renderCaption() {
+      const page = PAGES[currentIndex];
+      captionArea.innerHTML = '';
+      if (!isRevealed) {
+        const hintBtn = document.createElement('button');
+        hintBtn.type = 'button';
+        hintBtn.className = 'hint-pill';
+        hintBtn.textContent = page.hint;
+        hintBtn.addEventListener('click', revealCurrent);
+        captionArea.appendChild(hintBtn);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'reveal-caption';
+
+        const heading = document.createElement('p');
+        heading.className = 'reveal-heading';
+        heading.textContent = page.revealText;
+
+        const resetBtn = document.createElement('button');
+        resetBtn.type = 'button';
+        resetBtn.className = 'reset-link';
+        resetBtn.textContent = page.resetText;
+        resetBtn.addEventListener('click', resetCurrent);
+
+        wrap.appendChild(heading);
+        wrap.appendChild(resetBtn);
+        captionArea.appendChild(wrap);
+      }
+    }
+
+    function clearPendingTimers() {
+      if (settleTimer) {
+        clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      if (switchTimer) {
+        clearTimeout(switchTimer);
+        switchTimer = null;
+      }
+      isSettling = false;
+      bouncyBtn.classList.remove('is-settling');
+      bouncyBtn.style.animation = '';
+      bouncyBtn.style.transform = '';
+    }
+
+    function decodeImage(img) {
+      if (img.decode) {
+        return img.decode().catch(() => {});
+      }
+      return Promise.resolve();
+    }
+
+    function renderPage(animate = false) {
+      const page = PAGES[currentIndex];
+      const token = ++renderToken;
+      clearPendingTimers();
+
+      const applyContent = async () => {
+        isRevealed = false;
+        scene.classList.remove('is-revealed');
+
+        pageTitle.textContent = page.question;
+        protoBadge.textContent = `📖 עמוד ${currentIndex + 1} מתוך ${PAGES.length}`;
+
+        bgImg.src = page.bg;
+        bgImg.alt = page.bgAlt;
+
+        bouncyImg.src = page.object.src;
+        bouncyImg.alt = page.object.alt;
+        bouncyBtn.setAttribute('aria-label', page.object.ariaLabel);
+        bouncyBtn.style.left = page.object.box.left;
+        bouncyBtn.style.top = page.object.box.top;
+        bouncyBtn.style.width = page.object.box.width;
+        bouncyBtn.style.height = page.object.box.height;
+
+        revealImg.src = page.revealImg;
+        revealImg.alt = page.revealAlt;
+
+        prevBtn.disabled = currentIndex === 0;
+        nextBtn.disabled = currentIndex === PAGES.length - 1;
+
+        renderDots();
+        renderCaption();
+
+        // Wait for the A-state images to be decoded before fading the page back in
+        await Promise.all([decodeImage(bgImg), decodeImage(bouncyImg)]);
+        if (token !== renderToken) return;
+        requestAnimationFrame(() => {
+          scene.classList.remove('page-switching');
+        });
+      };
+
+      if (animate) {
+        scene.classList.add('page-switching');
+        switchTimer = setTimeout(() => {
+          switchTimer = null;
+          applyContent();
+        }, 210);
+      } else {
+        applyContent();
+      }
+    }
+
+    function finishReveal() {
+      isSettling = false;
+      isRevealed = true;
+      scene.classList.add('is-revealed');
+      renderCaption();
+    }
+
+    function revealCurrent() {
+      if (isRevealed || isSettling) return;
+
+      // Capture exact live transform (mid-bounce or hover) and smoothly settle into place
+      const liveTransform = getComputedStyle(bouncyBtn).transform;
+      const isAtRest = !liveTransform || liveTransform === 'none' || liveTransform === 'matrix(1, 0, 0, 1, 0, 0)';
+
+      if (isAtRest) {
+        bouncyBtn.style.animation = 'none';
+        finishReveal();
+        return;
+      }
+
+      isSettling = true;
+      bouncyBtn.style.animation = 'none';
+      bouncyBtn.style.transform = liveTransform;
+      void bouncyBtn.offsetWidth; // force reflow so transition starts from current pose
+      bouncyBtn.classList.add('is-settling');
+      bouncyBtn.style.transform = 'translateY(0) rotate(0deg) scale(1)';
+
+      settleTimer = setTimeout(() => {
+        settleTimer = null;
+        finishReveal();
+      }, 170);
+    }
+
+    function resetCurrent() {
+      if (!isRevealed && !isSettling) return;
+      clearPendingTimers();
+      isRevealed = false;
+      scene.classList.remove('is-revealed');
+      renderCaption();
+    }
+
+    function goToPage(index) {
+      if (index < 0 || index >= PAGES.length || index === currentIndex) return;
+      currentIndex = index;
+      renderPage(true);
+    }
+
+    bouncyBtn.addEventListener('click', revealCurrent);
+    prevBtn.addEventListener('click', () => goToPage(currentIndex - 1));
+    nextBtn.addEventListener('click', () => goToPage(currentIndex + 1));
+
+    // RTL keyboard navigation: ArrowLeft = next page, ArrowRight = previous page
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') {
+        goToPage(currentIndex + 1);
+      } else if (e.key === 'ArrowRight') {
+        goToPage(currentIndex - 1);
+      }
+    });
+
+    renderPage(false);
+  </script>
+</body>
+</html>
